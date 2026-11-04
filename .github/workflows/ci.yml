@@ -1,0 +1,49 @@
+# CI: the Code Review checklist's tooling checks (item 9) on every pull request and every push to
+# main or production. Branch protection requires the `check` job before a merge, and
+# `npm run release` waits for it on the production branch before production counts as deployed.
+# One repo: the root job checks the guard hook and scripts/, and each side adds its own steps
+# below once it has code. Split into two repos, each keeps the job for its own side.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, production]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    # FILL: services a side's tests need, e.g. a throwaway database:
+    # services:
+    #   postgres:
+    #     image: postgres:17
+    #     env: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres, POSTGRES_DB: postgres }
+    #     ports: ['5432:5432']
+    #     options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # The root: the guard hook and scripts/.
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm test
+
+      # FILL: each side's steps once it has code, e.g.:
+      # - run: npm ci
+      #   working-directory: backend
+      # - run: npm run lint && npm audit --omit=dev --audit-level=high && npm test
+      #   working-directory: backend
+      # - run: npm ci && npm run lint && npm run build
+      #   working-directory: frontend
